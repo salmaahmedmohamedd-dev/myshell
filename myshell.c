@@ -12,26 +12,34 @@
 #define COLOR_RED   "\033[1;31m"
 #define COLOR_RESET "\033[0m"
 
+#define MAX_ARGS 64 // size of args[], including the final NULL that execvp needs
+
 
 //line user typing and args is where we will store each token
 static char prev_dir[PATH_MAX] = ""; //keeping track of prev directory
 static int last_status = 0; // exit status of the last foreground command (0 = success)
 
 
-void tokensize(char line[],char *args[]){
+//returns 0 on success, -1 if the line has more words than args[] can hold
+int tokensize(char line[],char *args[]){
 char *token=strtok(line," ");
 int i=0;
 while(token!=NULL){
+  if (i>=MAX_ARGS-1){//keep the last slot for NULL
+    args[0]=NULL;
+    return -1;
+  }
   args[i]=token;//store pointer to the token as each element is pointer to a string
   i++;
 token=strtok(NULL," ");//get next token from where last place was.strtok btfhm el 7ga 7ta law fe spaces
 }
 args[i]=NULL;//execvp expects array to end with null
+return 0;
 }
 
 int main() {
   char line[1024];
-  char *args[64];//to point to each token
+  char *args[MAX_ARGS];//to point to each token
   signal(SIGINT,SIG_IGN);//shell ignores ctrl c.signal interrupt deh el bt7sal lma ctrl c,wl action ignore.abl el while bcz we want to ignore during its lifetime
 while(1){
   int status;
@@ -52,7 +60,11 @@ if (fgets(line,sizeof(line),stdin)==NULL){
 break;//
 }
 line[strcspn(line,"\n")] ='\0';//string complement span.replace line with \n
-tokensize(line,args);//to split cmd to individ words
+if (tokensize(line,args)==-1){//to split cmd to individ words
+  fprintf(stderr,"mybash: too many arguments (max %d words)\n",MAX_ARGS-1);
+  last_status=1;
+  continue;
+}
         if (args[0]==NULL){
           continue;}
 if (strcmp(args[0],"exit")==0){
